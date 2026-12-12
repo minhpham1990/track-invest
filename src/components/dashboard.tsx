@@ -1,25 +1,28 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Gem, LineChart } from "lucide-react";
+import { Gem, LayoutDashboard, LineChart } from "lucide-react";
 import { AppHeader } from "./app-header";
 import { FundTracker } from "./fund-tracker";
 import { GoldTracker } from "./gold-tracker";
+import { OverviewTracker } from "./overview-tracker";
 import { SetupNotice } from "./setup-notice";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
-type AssetType = "fund" | "gold";
+type AssetType = "overview" | "fund" | "gold";
 
 const ASSET_STORAGE_KEY = "fundtrack.asset-type";
 
 export function Dashboard() {
-  const [assetType, setAssetType] = useState<AssetType>("fund");
+  const [assetType, setAssetType] = useState<AssetType>("overview");
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(ASSET_STORAGE_KEY);
-      if (stored === "fund" || stored === "gold") setAssetType(stored);
+      if (stored === "overview" || stored === "fund" || stored === "gold") {
+        setAssetType(stored);
+      }
     } catch {
       // localStorage có thể bị chặn, dùng tab mặc định.
     }
@@ -41,6 +44,18 @@ export function Dashboard() {
         <AppHeader />
 
         <div className="mt-6 flex w-fit items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
+          <button
+            type="button"
+            onClick={() => handleChange("overview")}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              assetType === "overview"
+                ? "bg-emerald-400/15 text-emerald-200"
+                : "text-white/50 hover:text-white"
+            }`}
+          >
+            <LayoutDashboard size={14} />
+            Tổng quan
+          </button>
           <button
             type="button"
             onClick={() => handleChange("fund")}
@@ -70,7 +85,9 @@ export function Dashboard() {
         {!isSupabaseConfigured ? <SetupNotice /> : null}
 
         {ready ? (
-          assetType === "fund" ? (
+          assetType === "overview" ? (
+            <OverviewTracker />
+          ) : assetType === "fund" ? (
             <FundTracker />
           ) : (
             <GoldTracker />

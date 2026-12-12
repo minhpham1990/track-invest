@@ -1,4 +1,5 @@
 import type {
+  CodedPosition,
   NavPoint,
   PortfolioSeriesPoint,
   PortfolioSummary,
@@ -84,6 +85,55 @@ export function buildPositionSeries(
       value: units * point.nav,
       nav: point.nav,
     });
+  }
+
+  return series;
+}
+
+export function buildCodedSeries(
+  positions: CodedPosition[],
+  histories: Record<string, NavPoint[]>,
+): PortfolioSeriesPoint[] {
+  if (positions.length === 0) return [];
+
+  const sorted = [...positions].sort((a, b) =>
+    a.trade_date.localeCompare(b.trade_date),
+  );
+  const firstDate = sorted[0].trade_date;
+
+  const dates = new Set<string>();
+  for (const history of Object.values(histories)) {
+    for (const point of history) {
+      if (point.date >= firstDate) dates.add(point.date);
+    }
+  }
+
+  const sortedDates = [...dates].sort();
+  const unitsByCode = new Map<string, number>();
+  let cursor = 0;
+  let invested = 0;
+  const series: PortfolioSeriesPoint[] = [];
+
+  for (const date of sortedDates) {
+    while (cursor < sorted.length && sorted[cursor].trade_date <= date) {
+      const position = sorted[cursor];
+      invested += position.amount;
+      unitsByCode.set(
+        position.code,
+        (unitsByCode.get(position.code) ?? 0) + position.units,
+      );
+      cursor += 1;
+    }
+
+    if (cursor === 0) continue;
+
+    let value = 0;
+    for (const [code, units] of unitsByCode) {
+      const nav = findNavOnOrBefore(histories[code] ?? [], date);
+      if (nav) value += units * nav.nav;
+    }
+
+    series.push({ date, invested, value, nav: 0 });
   }
 
   return series;

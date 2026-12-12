@@ -4,6 +4,7 @@ Webapp ghi lại từng lần đầu tư **chứng chỉ quỹ** và **vàng**, 
 
 ## Tính năng
 
+- Tab **Tổng quan**: tổng tài sản quỹ + vàng, tổng lãi/lỗ, phân bổ, biểu đồ hiệu suất theo từng danh mục và bảng vị thế chi tiết.
 - Tab **Chứng chỉ quỹ** / **Vàng**, lựa chọn được lưu lại cho lần mở sau.
 - Chọn quỹ đang theo dõi (MBVF / VNDBF / VESAF / VMEEF).
 - Nhập số tiền đầu tư theo từng lần và ngày giao dịch (dữ liệu lưu ở Supabase, tách riêng theo quỹ/loại vàng).

@@ -52,6 +52,10 @@ export type PositionInput = {
   units: number;
 };
 
+export type CodedPosition = PositionInput & {
+  code: string;
+};
+
 export type LedgerRow = {
   id: string;
   trade_date: string;
