@@ -5,6 +5,7 @@ Webapp ghi lại từng lần đầu tư **chứng chỉ quỹ** và **vàng**, 
 ## Tính năng
 
 - Tab **Tổng quan**: tổng tài sản quỹ + vàng, tổng lãi/lỗ, phân bổ, biểu đồ hiệu suất theo từng danh mục và bảng vị thế chi tiết.
+- **Đăng nhập** bằng Supabase Auth; dữ liệu giao dịch chỉ đọc/ghi khi đã đăng nhập.
 - Tab **Chứng chỉ quỹ** / **Vàng**, lựa chọn được lưu lại cho lần mở sau.
 - Chọn quỹ đang theo dõi (MBVF / VNDBF / VESAF / VMEEF).
 - Nhập số tiền đầu tư theo từng lần và ngày giao dịch (dữ liệu lưu ở Supabase, tách riêng theo quỹ/loại vàng).
@@ -18,7 +19,7 @@ Webapp ghi lại từng lần đầu tư **chứng chỉ quỹ** và **vàng**, 
 ## Stack
 
 - Next.js 15 (App Router) + TypeScript + Tailwind CSS 4
-- Supabase (Postgres) qua `@supabase/supabase-js`
+- Supabase (Postgres) qua `@supabase/supabase-js`; đăng nhập + session cookie qua `@supabase/ssr`
 - Recharts
 - API nguồn:
   - `https://api.fmarket.vn` (công khai, không cần auth): `GET /home/product/{code}`, `POST /res/product/get-nav-history`
@@ -36,7 +37,7 @@ npm run dev
 
 Tạo project tại [supabase.com](https://supabase.com), mở **SQL Editor** và chạy toàn bộ nội dung file [`supabase/schema.sql`](./supabase/schema.sql). File này tạo các bảng `funds`, `transactions`, `nav_history`, `gold_transactions`, `gold_prices`, bật RLS với policy single-user và seed danh sách quỹ.
 
-Nếu project đã cài đặt từ trước, chỉ cần chạy thêm [`supabase/gold.sql`](./supabase/gold.sql) để bật tính năng vàng.
+Nếu project đã cài đặt từ trước, chạy thêm [`supabase/gold.sql`](./supabase/gold.sql) (bảng vàng) và [`supabase/auth.sql`](./supabase/auth.sql) (bật đăng nhập).
 
 ### 2. Điền env
 
@@ -48,6 +49,15 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 ```
 
 Khởi động lại `npm run dev` sau khi sửa env.
+
+### 3. Bật đăng nhập
+
+1. Chạy [`supabase/auth.sql`](./supabase/auth.sql) trong **SQL Editor**: chuyển quyền đọc/ghi `transactions` và `gold_transactions` sang role `authenticated`.
+2. Vào **Authentication → Users → Add user**, nhập email + mật khẩu và bật **Auto Confirm User**.
+3. Khuyến nghị tắt **Allow new users to sign up** (Authentication → Providers → Email) để chỉ tài khoản bạn tạo mới đăng nhập được.
+4. Mở app, bạn sẽ được chuyển tới `/login`; đăng nhập bằng tài khoản vừa tạo.
+
+Middleware bảo vệ mọi trang (trừ `/login` và `/api`); phiên lưu bằng cookie do `@supabase/ssr` quản lý. Nút **Đăng xuất** nằm ở góc phải header.
 
 ## Import lịch sử mua từ Fmarket
 
@@ -62,6 +72,8 @@ npm run import:fmarket -- import_data/fmarket_asset_report_2026-12-12.json --app
 ```
 
 Script map mỗi lô mua thành một giao dịch: `trade_date = purchase_date`, `nav = purchase_nav_vnd`, `units = quantity`, `amount = market_value_vnd - profit_loss_vnd` (giá vốn). Chạy lại cùng file sẽ bỏ qua các lô đã có (khớp theo quỹ + ngày + NAV + CCQ) nên không bị nhân đôi. Các dòng import được gắn `note = "Fmarket import <report_date>"`.
+
+Khi RLS đã bật đăng nhập, thêm `SUPABASE_AUTH_EMAIL` và `SUPABASE_AUTH_PASSWORD` vào `.env.local` để script đăng nhập trước khi đọc/ghi.
 
 Hoàn tác:
 
@@ -90,7 +102,7 @@ npm run import:gold -- import_data/gold_transactions_doji.json
 npm run import:gold -- import_data/gold_transactions_doji.json --apply
 ```
 
-Tuỳ chọn: `--code=SJ9999` nếu là vàng SJC, `--unit=luong` nếu file đã tính theo lượng. DB luôn lưu theo **lượng**: `quantity = quantity / 10`, `price = unit_price * 10` khi file dùng chỉ. Chạy lại cùng file sẽ bỏ qua giao dịch đã có (khớp theo mã vàng + ngày + giá + số lượng); các dòng import được gắn `note = "Import <mã vàng>"`.
+Tuỳ chọn: `--code=SJ9999` nếu là vàng SJC, `--unit=luong` nếu file đã tính theo lượng. DB luôn lưu theo **lượng**: `quantity = quantity / 10`, `price = unit_price * 10` khi file dùng chỉ. Chạy lại cùng file sẽ bỏ qua giao dịch đã có (khớp theo mã vàng + ngày + giá + số lượng); các dòng import được gắn `note = "Import <mã vàng>"`. Script cũng dùng `SUPABASE_AUTH_EMAIL`/`SUPABASE_AUTH_PASSWORD` để đăng nhập khi RLS đã bật.
 
 Hoàn tác:
 
@@ -100,7 +112,10 @@ delete from public.gold_transactions where note = 'Import DOHCML';
 
 ## Ghi chú bảo mật
 
-App dùng anon key ở trình duyệt với policy `allow all` cho các bảng — phù hợp cho công cụ cá nhân, một người dùng, không đăng nhập. **Không nên deploy public ở trạng thái này**: ai có anon key cũng đọc/ghi được dữ liệu. Nếu cần public, hãy bật Supabase Auth và giới hạn policy theo `auth.uid()`.
+- App dùng anon key ở trình duyệt nhưng **bắt buộc đăng nhập** (Supabase Auth). Middleware chặn mọi trang khi chưa có phiên.
+- Sau khi chạy `supabase/auth.sql`, bảng `transactions` và `gold_transactions` chỉ cho role `authenticated` đọc/ghi. Bảng `funds`, `nav_history`, `gold_prices` vẫn mở cho anon để API cache giá thị trường hoạt động — đây là dữ liệu công khai, không chứa thông tin cá nhân.
+- Nên tắt **Allow new users to sign up** trong Supabase để chỉ tài khoản bạn tạo thủ công mới đăng nhập được. Nếu vẫn muốn mở sign-up, dùng phần tuỳ chọn trong `supabase/auth.sql` để giới hạn theo email.
+- Không commit `.env.local`; file này đã nằm trong `.gitignore`.
 
 ## Thêm quỹ mới
 

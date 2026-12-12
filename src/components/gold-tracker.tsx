@@ -15,7 +15,7 @@ import {
 } from "@/lib/gold-options";
 import { buildPositionSeries, summarizePositions } from "@/lib/portfolio";
 import { formatNumber } from "@/lib/format";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { isSupabaseConfigured, getSupabase } from "@/lib/supabase";
 import type {
   GoldPriceResponse,
   GoldTransaction,
@@ -74,9 +74,10 @@ export function GoldTracker() {
   }, []);
 
   const loadTransactions = useCallback(async (code: string) => {
-    if (!supabase) return;
+    const db = getSupabase();
+    if (!db) return;
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("gold_transactions")
       .select("*")
       .eq("gold_code", code)
@@ -204,10 +205,11 @@ export function GoldTracker() {
   }
 
   async function handleAdd(payload: NewGoldTransaction) {
-    if (!supabase) throw new Error("Chưa cấu hình Supabase");
+    const db = getSupabase();
+    if (!db) throw new Error("Chưa cấu hình Supabase");
 
     const code = selectedGold;
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("gold_transactions")
       .insert({
         gold_code: code,
@@ -232,9 +234,10 @@ export function GoldTracker() {
   }
 
   async function handleDelete(id: string) {
-    if (!supabase) return;
+    const db = getSupabase();
+    if (!db) return;
 
-    const { error } = await supabase
+    const { error } = await db
       .from("gold_transactions")
       .delete()
       .eq("id", id);

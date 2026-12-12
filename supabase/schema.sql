@@ -40,8 +40,9 @@ create policy "funds full access" on public.funds
   for all to anon using (true) with check (true);
 
 drop policy if exists "transactions full access" on public.transactions;
-create policy "transactions full access" on public.transactions
-  for all to anon using (true) with check (true);
+drop policy if exists "transactions authenticated access" on public.transactions;
+create policy "transactions authenticated access" on public.transactions
+  for all to authenticated using (true) with check (true);
 
 drop policy if exists "nav_history full access" on public.nav_history;
 create policy "nav_history full access" on public.nav_history
@@ -83,8 +84,9 @@ alter table public.gold_transactions enable row level security;
 alter table public.gold_prices enable row level security;
 
 drop policy if exists "gold_transactions full access" on public.gold_transactions;
-create policy "gold_transactions full access" on public.gold_transactions
-  for all to anon using (true) with check (true);
+drop policy if exists "gold_transactions authenticated access" on public.gold_transactions;
+create policy "gold_transactions authenticated access" on public.gold_transactions
+  for all to authenticated using (true) with check (true);
 
 drop policy if exists "gold_prices full access" on public.gold_prices;
 create policy "gold_prices full access" on public.gold_prices

@@ -161,6 +161,23 @@ async function main() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  const authEmail = process.env.SUPABASE_AUTH_EMAIL;
+  const authPassword = process.env.SUPABASE_AUTH_PASSWORD;
+  if (authEmail && authPassword) {
+    const { error: authError } = await db.auth.signInWithPassword({
+      email: authEmail,
+      password: authPassword,
+    });
+    if (authError) {
+      console.error(`Đăng nhập Supabase thất bại: ${authError.message}`);
+      process.exit(1);
+    }
+  } else {
+    console.warn(
+      "Không có SUPABASE_AUTH_EMAIL/SUPABASE_AUTH_PASSWORD — nếu RLS đã bật, thao tác đọc/ghi có thể bị từ chối.",
+    );
+  }
+
   const { data: existing, error: readError } = await db
     .from("transactions")
     .select("fund_code, trade_date, nav, units");

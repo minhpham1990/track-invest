@@ -19,7 +19,7 @@ import {
 import { FUND_OPTIONS } from "@/lib/funds";
 import { GOLD_OPTIONS } from "@/lib/gold-options";
 import { buildCodedSeries } from "@/lib/portfolio";
-import { supabase } from "@/lib/supabase";
+import { getSupabase } from "@/lib/supabase";
 import type {
   GoldPriceResponse,
   GoldTransaction,
@@ -99,21 +99,22 @@ export function OverviewTracker() {
       setFundNav(Object.fromEntries(fundEntries));
       setGoldPrices(Object.fromEntries(goldEntries));
 
-      if (!supabase) {
+      const db = getSupabase();
+      if (!db) {
         setFundTransactions([]);
         setGoldTransactions([]);
         return;
       }
 
       const [fundResult, goldResult] = await Promise.all([
-        supabase
+        db
           .from("transactions")
           .select("*")
           .in(
             "fund_code",
             FUND_OPTIONS.map((fund) => fund.code),
           ),
-        supabase
+        db
           .from("gold_transactions")
           .select("*")
           .in(

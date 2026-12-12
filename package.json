@@ -11,6 +11,7 @@
     "import:gold": "node scripts/import-gold-transactions.mjs"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.49.4",
     "lucide-react": "^0.468.0",
     "next": "^15.3.3",

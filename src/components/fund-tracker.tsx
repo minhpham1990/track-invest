@@ -14,7 +14,7 @@ import {
   isFundCode,
 } from "@/lib/funds";
 import { buildPortfolioSeries, summarize } from "@/lib/portfolio";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { isSupabaseConfigured, getSupabase } from "@/lib/supabase";
 import type {
   LedgerRow,
   NavResponse,
@@ -66,9 +66,10 @@ export function FundTracker() {
   }, []);
 
   const loadTransactions = useCallback(async (code: string) => {
-    if (!supabase) return;
+    const db = getSupabase();
+    if (!db) return;
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("transactions")
       .select("*")
       .eq("fund_code", code)
@@ -174,10 +175,11 @@ export function FundTracker() {
   }
 
   async function handleAdd(payload: NewTransaction) {
-    if (!supabase) throw new Error("Chưa cấu hình Supabase");
+    const db = getSupabase();
+    if (!db) throw new Error("Chưa cấu hình Supabase");
 
     const code = selectedFund;
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("transactions")
       .insert({
         fund_code: code,
@@ -202,9 +204,10 @@ export function FundTracker() {
   }
 
   async function handleDelete(id: string) {
-    if (!supabase) return;
+    const db = getSupabase();
+    if (!db) return;
 
-    const { error } = await supabase
+    const { error } = await db
       .from("transactions")
       .delete()
       .eq("id", id);
