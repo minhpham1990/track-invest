@@ -1,5 +1,5 @@
-import { createClient } from "@supabase/supabase-js";
 import type { NavPoint, NavResponse } from "./types";
+import { getServerSupabase } from "./supabase-server";
 
 const FMARKET_BASE = "https://api.fmarket.vn";
 
@@ -21,17 +21,8 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-function dbClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
-
 async function readCachedHistory(productId: number): Promise<NavPoint[]> {
-  const db = dbClient();
+  const db = getServerSupabase();
   if (!db) return [];
 
   const { data, error } = await db
@@ -53,7 +44,7 @@ async function registerFund(
   name: string | undefined,
   productId: number,
 ) {
-  const db = dbClient();
+  const db = getServerSupabase();
   if (!db) return;
 
   const { error } = await db
@@ -68,7 +59,7 @@ async function registerFund(
 }
 
 async function cacheHistory(productId: number, history: NavPoint[]) {
-  const db = dbClient();
+  const db = getServerSupabase();
   if (!db || history.length === 0) return;
 
   const { data } = await db

@@ -3,13 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, History, Trash2 } from "lucide-react";
 import { formatDate, formatNumber, formatPercent, formatVnd } from "@/lib/format";
-import type { Transaction } from "@/lib/types";
+import type { LedgerRow } from "@/lib/types";
 
 type TransactionListProps = {
-  transactions: Transaction[];
-  currentNav: number | null;
+  rows: LedgerRow[];
   loading: boolean;
+  priced?: boolean;
   onDelete: (id: string) => void;
+  priceLabel?: string;
+  quantityLabel?: string;
+  emptyHint?: string;
+  itemLabel?: string;
 };
 
 const PAGE_SIZES = [10, 20, 50];
@@ -37,38 +41,41 @@ function getPageItems(current: number, total: number): (number | "ellipsis")[] {
 }
 
 export function TransactionList({
-  transactions,
-  currentNav,
+  rows,
   loading,
+  priced = true,
   onDelete,
+  priceLabel = "NAV",
+  quantityLabel = "CCQ",
+  emptyHint = "Điền số tiền ở form bên trên để bắt đầu theo dõi.",
+  itemLabel = "lô",
 }: TransactionListProps) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const previousCount = useRef(transactions.length);
+  const previousCount = useRef(rows.length);
 
   useEffect(() => {
-    if (transactions.length > previousCount.current) setPage(1);
-    previousCount.current = transactions.length;
-  }, [transactions.length]);
+    if (rows.length > previousCount.current) setPage(1);
+    previousCount.current = rows.length;
+  }, [rows.length]);
 
-  const totals = transactions.reduce(
-    (acc, tx) => {
-      acc.amount += Number(tx.amount);
-      acc.units += Number(tx.units);
+  const totals = rows.reduce(
+    (acc, row) => {
+      acc.amount += row.amount;
+      acc.quantity += row.quantity;
+      acc.value += row.value;
       return acc;
     },
-    { amount: 0, units: 0 },
+    { amount: 0, quantity: 0, value: 0 },
   );
 
-  const currentValue = currentNav ? totals.units * currentNav : 0;
-  const totalPnl = currentValue - totals.amount;
-  const totalPnlPct =
-    totals.amount > 0 ? (totalPnl / totals.amount) * 100 : 0;
+  const totalPnl = totals.value - totals.amount;
+  const totalPnlPct = totals.amount > 0 ? (totalPnl / totals.amount) * 100 : 0;
 
-  const totalPages = Math.max(1, Math.ceil(transactions.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const start = (currentPage - 1) * pageSize;
-  const visibleTransactions = transactions.slice(start, start + pageSize);
+  const visibleRows = rows.slice(start, start + pageSize);
 
   function changePage(next: number) {
     setPage(Math.min(Math.max(next, 1), totalPages));
@@ -84,7 +91,7 @@ export function TransactionList({
           </h2>
         </div>
         <span className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-white/50">
-          {transactions.length} lần
+          {rows.length} lần
         </span>
       </div>
 
@@ -92,12 +99,10 @@ export function TransactionList({
         <p className="mt-6 text-center text-xs text-white/40">
           Đang tải giao dịch...
         </p>
-      ) : transactions.length === 0 ? (
+      ) : rows.length === 0 ? (
         <div className="mt-6 flex flex-col items-center gap-1 py-8 text-center">
           <p className="text-sm text-white/50">Chưa có khoản đầu tư nào</p>
-          <p className="text-xs text-white/35">
-            Điền số tiền ở form bên trên để bắt đầu theo dõi.
-          </p>
+          <p className="text-xs text-white/35">{emptyHint}</p>
         </div>
       ) : (
         <>
@@ -107,64 +112,71 @@ export function TransactionList({
                 <tr className="border-b border-white/8 text-left text-[11px] uppercase tracking-wide text-white/35">
                   <th className="pb-2.5 pr-3 font-medium">Ngày</th>
                   <th className="pb-2.5 pr-3 font-medium">Số tiền</th>
-                  <th className="pb-2.5 pr-3 font-medium">NAV</th>
-                  <th className="pb-2.5 pr-3 font-medium">CCQ</th>
+                  <th className="pb-2.5 pr-3 font-medium">{priceLabel}</th>
+                  <th className="pb-2.5 pr-3 font-medium">{quantityLabel}</th>
                   <th className="pb-2.5 pr-3 font-medium">Giá trị hiện tại</th>
                   <th className="pb-2.5 pr-3 font-medium">Lãi / Lỗ</th>
                   <th className="w-10 pb-2.5" />
                 </tr>
               </thead>
               <tbody>
-                {visibleTransactions.map((tx) => {
-                  const value = currentNav
-                    ? Number(tx.units) * currentNav
-                    : Number(tx.amount);
-                  const pnl = value - Number(tx.amount);
-                  const pnlPct =
-                    Number(tx.amount) > 0
-                      ? (pnl / Number(tx.amount)) * 100
-                      : 0;
-                  const isProfit = pnl >= 0;
+                {visibleRows.map((row) => {
+                  const isProfit = row.pnl >= 0;
 
                   return (
                     <tr
-                      key={tx.id}
+                      key={row.id}
                       className="border-b border-white/[0.05] align-top transition hover:bg-white/[0.02]"
                     >
                       <td className="py-3 pr-3">
                         <p className="tabular-nums text-white/80">
-                          {formatDate(tx.trade_date)}
+                          {formatDate(row.trade_date)}
                         </p>
-                        {tx.note ? (
+                        {row.note ? (
                           <p className="mt-0.5 max-w-[160px] truncate text-[11px] text-white/35">
-                            {tx.note}
+                            {row.note}
                           </p>
                         ) : null}
                       </td>
                       <td className="py-3 pr-3 tabular-nums text-white">
-                        {formatVnd(Number(tx.amount))}
+                        {formatVnd(row.amount)}
                       </td>
                       <td className="py-3 pr-3 tabular-nums text-white/60">
-                        {formatVnd(Number(tx.nav))}
+                        {formatVnd(row.price)}
                       </td>
                       <td className="py-3 pr-3 tabular-nums text-white/60">
-                        {formatNumber(Number(tx.units), 4)}
+                        <p>{formatNumber(row.quantity, 4)}</p>
+                        {row.secondaryQuantity ? (
+                          <p className="text-[11px] text-white/35">
+                            {row.secondaryQuantity}
+                          </p>
+                        ) : null}
                       </td>
                       <td className="py-3 pr-3 tabular-nums text-white/80">
-                        {formatVnd(value)}
+                        {priced ? formatVnd(row.value) : "—"}
                       </td>
                       <td
                         className={`py-3 pr-3 tabular-nums ${
-                          isProfit ? "text-emerald-300" : "text-rose-300"
+                          !priced
+                            ? "text-white/30"
+                            : isProfit
+                              ? "text-emerald-300"
+                              : "text-rose-300"
                         }`}
                       >
-                        <p>
-                          {isProfit ? "+" : ""}
-                          {formatVnd(pnl)}
-                        </p>
-                        <p className="text-[11px] opacity-80">
-                          {formatPercent(pnlPct)}
-                        </p>
+                        {priced ? (
+                          <>
+                            <p>
+                              {isProfit ? "+" : ""}
+                              {formatVnd(row.pnl)}
+                            </p>
+                            <p className="text-[11px] opacity-80">
+                              {formatPercent(row.pnlPct)}
+                            </p>
+                          </>
+                        ) : (
+                          "—"
+                        )}
                       </td>
                       <td className="py-3">
                         <button
@@ -175,7 +187,7 @@ export function TransactionList({
                                 "Xoá khoản đầu tư này? Hành động không thể hoàn tác.",
                               )
                             ) {
-                              onDelete(tx.id);
+                              onDelete(row.id);
                             }
                           }}
                           title="Xoá khoản đầu tư"
@@ -196,17 +208,21 @@ export function TransactionList({
                   </td>
                   <td className="pt-3 pr-3 text-white/25">—</td>
                   <td className="pt-3 pr-3 tabular-nums text-white/60">
-                    {formatNumber(totals.units, 4)}
+                    {formatNumber(totals.quantity, 4)}
                   </td>
                   <td className="pt-3 pr-3 tabular-nums text-white">
-                    {currentNav ? formatVnd(currentValue) : "—"}
+                    {priced ? formatVnd(totals.value) : "—"}
                   </td>
                   <td
                     className={`pt-3 pr-3 tabular-nums ${
-                      totalPnl >= 0 ? "text-emerald-300" : "text-rose-300"
+                      !priced
+                        ? "text-white/30"
+                        : totalPnl >= 0
+                          ? "text-emerald-300"
+                          : "text-rose-300"
                     }`}
                   >
-                    {currentNav ? (
+                    {priced ? (
                       <>
                         <p>
                           {totalPnl >= 0 ? "+" : ""}
@@ -230,9 +246,9 @@ export function TransactionList({
             <p className="text-[11px] text-white/35">
               Hiển thị{" "}
               <span className="text-white/60">
-                {start + 1}–{Math.min(start + pageSize, transactions.length)}
+                {start + 1}–{Math.min(start + pageSize, rows.length)}
               </span>{" "}
-              / {transactions.length} lô
+              / {rows.length} {itemLabel}
             </p>
 
             <div className="flex flex-wrap items-center gap-3">

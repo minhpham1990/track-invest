@@ -22,6 +22,9 @@ import type { PortfolioSeriesPoint } from "@/lib/types";
 type PortfolioChartProps = {
   series: PortfolioSeriesPoint[];
   loading: boolean;
+  title?: string;
+  subtitle?: string;
+  loadingText?: string;
 };
 
 function shortDate(value: string): string {
@@ -60,17 +63,19 @@ function ChartTooltip({ active, payload }: TooltipProps<number, string>) {
   );
 }
 
-export function PortfolioChart({ series, loading }: PortfolioChartProps) {
+export function PortfolioChart({
+  series,
+  loading,
+  title = "Hiệu suất danh mục",
+  subtitle = "Giá trị theo NAV so với vốn đã bỏ vào",
+  loadingText = "Đang tải dữ liệu...",
+}: PortfolioChartProps) {
   return (
     <section className="card p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-white">
-            Hiệu suất danh mục
-          </h2>
-          <p className="mt-0.5 text-xs text-white/40">
-            Giá trị theo NAV so với vốn đã bỏ vào
-          </p>
+          <h2 className="text-sm font-semibold text-white">{title}</h2>
+          <p className="mt-0.5 text-xs text-white/40">{subtitle}</p>
         </div>
         <div className="flex items-center gap-4 text-[11px] text-white/50">
           <span className="flex items-center gap-1.5">
@@ -87,7 +92,7 @@ export function PortfolioChart({ series, loading }: PortfolioChartProps) {
       <div className="mt-4 h-72 w-full">
         {loading ? (
           <div className="flex h-full items-center justify-center text-xs text-white/40">
-            Đang tải dữ liệu NAV...
+            {loadingText}
           </div>
         ) : series.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 text-center">

@@ -1,261 +1,89 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { AlertTriangle } from "lucide-react";
-import { AddTransaction } from "./add-transaction";
-import { Header } from "./header";
-import { PortfolioChart } from "./portfolio-chart";
+import { useEffect, useState } from "react";
+import { Gem, LineChart } from "lucide-react";
+import { AppHeader } from "./app-header";
+import { FundTracker } from "./fund-tracker";
+import { GoldTracker } from "./gold-tracker";
 import { SetupNotice } from "./setup-notice";
-import { SummaryCards } from "./summary-cards";
-import { TransactionList } from "./transaction-list";
-import {
-  DEFAULT_FUND_CODE,
-  FUND_OPTIONS,
-  getFundName,
-  isFundCode,
-} from "@/lib/funds";
-import { buildPortfolioSeries, summarize } from "@/lib/portfolio";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
-import type { NavResponse, NewTransaction, Transaction } from "@/lib/types";
+import { isSupabaseConfigured } from "@/lib/supabase";
 
-const FUND_STORAGE_KEY = "fundtrack.selected-fund";
+type AssetType = "fund" | "gold";
 
-function ErrorBanner({ message }: { message: string }) {
-  return (
-    <div className="card mt-6 flex items-start gap-2.5 border-rose-400/25 bg-rose-400/[0.06] p-3.5 text-xs text-rose-200">
-      <AlertTriangle size={15} className="mt-px shrink-0" />
-      <p className="leading-relaxed">{message}</p>
-    </div>
-  );
-}
+const ASSET_STORAGE_KEY = "fundtrack.asset-type";
 
 export function Dashboard() {
-  const [selectedFund, setSelectedFund] = useState(DEFAULT_FUND_CODE);
-  const [storageReady, setStorageReady] = useState(false);
-  const [navData, setNavData] = useState<NavResponse | null>(null);
-  const [navLoading, setNavLoading] = useState(true);
-  const [navError, setNavError] = useState<string | null>(null);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [txLoading, setTxLoading] = useState(true);
-  const [txError, setTxError] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const selectedFundRef = useRef(selectedFund);
-
-  useEffect(() => {
-    selectedFundRef.current = selectedFund;
-  }, [selectedFund]);
-
-  const loadNav = useCallback(async (code: string) => {
-    try {
-      const response = await fetch(`/api/nav?code=${encodeURIComponent(code)}`, {
-        cache: "no-store",
-      });
-      const payload = (await response.json()) as NavResponse & {
-        error?: string;
-      };
-      if (!response.ok || payload.error) {
-        throw new Error(payload.error ?? "Không tải được dữ liệu NAV");
-      }
-      if (selectedFundRef.current !== code) return;
-      setNavError(null);
-      setNavData(payload);
-    } catch (error) {
-      if (selectedFundRef.current !== code) return;
-      setNavError(
-        error instanceof Error
-          ? error.message
-          : "Không tải được dữ liệu NAV",
-      );
-    }
-  }, []);
-
-  const loadTransactions = useCallback(async (code: string) => {
-    if (!supabase) return;
-
-    const { data, error } = await supabase
-      .from("transactions")
-      .select("*")
-      .eq("fund_code", code)
-      .order("trade_date", { ascending: false })
-      .order("created_at", { ascending: false });
-
-    if (selectedFundRef.current !== code) return;
-
-    if (error) {
-      setTxError(
-        `${error.message} — đã chạy supabase/schema.sql và điền đúng env chưa?`,
-      );
-    } else {
-      setTxError(null);
-      setTransactions((data ?? []) as Transaction[]);
-    }
-  }, []);
+  const [assetType, setAssetType] = useState<AssetType>("fund");
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     try {
-      const stored = window.localStorage.getItem(FUND_STORAGE_KEY);
-      if (stored && isFundCode(stored)) {
-        setSelectedFund(stored);
-      }
+      const stored = window.localStorage.getItem(ASSET_STORAGE_KEY);
+      if (stored === "fund" || stored === "gold") setAssetType(stored);
     } catch {
-      // localStorage có thể bị chặn, dùng quỹ mặc định.
+      // localStorage có thể bị chặn, dùng tab mặc định.
     }
-    setStorageReady(true);
+    setReady(true);
   }, []);
 
-  useEffect(() => {
-    if (!storageReady) return;
-
-    setNavLoading(true);
-    setTxLoading(true);
-    void Promise.all([
-      loadNav(selectedFund),
-      loadTransactions(selectedFund),
-    ]).finally(() => {
-      if (selectedFundRef.current !== selectedFund) return;
-      setNavLoading(false);
-      setTxLoading(false);
-    });
-  }, [storageReady, selectedFund, loadNav, loadTransactions]);
-
-  const summary = useMemo(
-    () => (navData ? summarize(transactions, navData.currentNav) : null),
-    [transactions, navData],
-  );
-
-  const series = useMemo(
-    () => (navData ? buildPortfolioSeries(transactions, navData.history) : []),
-    [transactions, navData],
-  );
-
-  function handleSelectFund(code: string) {
-    if (code === selectedFund) return;
-
-    setSelectedFund(code);
-    setNavData(null);
-    setTransactions([]);
-    setNavError(null);
-    setTxError(null);
-
+  function handleChange(next: AssetType) {
+    setAssetType(next);
     try {
-      window.localStorage.setItem(FUND_STORAGE_KEY, code);
+      window.localStorage.setItem(ASSET_STORAGE_KEY, next);
     } catch {
       // Bỏ qua nếu không ghi được localStorage.
     }
   }
 
-  async function handleRefresh() {
-    setRefreshing(true);
-    setNavLoading(true);
-    setTxLoading(true);
-    await Promise.all([loadNav(selectedFund), loadTransactions(selectedFund)]);
-    setNavLoading(false);
-    setTxLoading(false);
-    setRefreshing(false);
-  }
-
-  async function handleAdd(payload: NewTransaction) {
-    if (!supabase) throw new Error("Chưa cấu hình Supabase");
-
-    const code = selectedFund;
-    const { data, error } = await supabase
-      .from("transactions")
-      .insert({
-        fund_code: code,
-        trade_date: payload.trade_date,
-        amount: payload.amount,
-        nav: payload.nav,
-        units: payload.units,
-        note: payload.note,
-      })
-      .select()
-      .single();
-
-    if (error) throw new Error(error.message);
-
-    if (selectedFundRef.current !== code) return;
-
-    setTransactions((previous) =>
-      [data as Transaction, ...previous].sort((a, b) =>
-        b.trade_date.localeCompare(a.trade_date),
-      ),
-    );
-  }
-
-  async function handleDelete(id: string) {
-    if (!supabase) return;
-
-    const { error } = await supabase
-      .from("transactions")
-      .delete()
-      .eq("id", id);
-
-    if (error) {
-      setTxError(error.message);
-      return;
-    }
-
-    setTransactions((previous) =>
-      previous.filter((transaction) => transaction.id !== id),
-    );
-  }
-
   return (
     <div className="min-h-screen">
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-        <Header
-          funds={FUND_OPTIONS}
-          selectedFund={selectedFund}
-          fundName={navData?.name ?? getFundName(selectedFund)}
-          nav={
-            navData
-              ? { date: navData.currentNavDate, nav: navData.currentNav }
-              : null
-          }
-          loading={navLoading}
-          refreshing={refreshing}
-          onSelectFund={handleSelectFund}
-          onRefresh={handleRefresh}
-        />
+        <AppHeader />
 
-        {!isSupabaseConfigured ? <SetupNotice /> : null}
-        {navError ? <ErrorBanner message={navError} /> : null}
-        {txError ? <ErrorBanner message={txError} /> : null}
-
-        <SummaryCards
-          summary={summary}
-          transactionCount={transactions.length}
-        />
-
-        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-          <PortfolioChart series={series} loading={navLoading} />
-          <AddTransaction
-            key={selectedFund}
-            fundCode={selectedFund}
-            history={navData?.history ?? []}
-            enabled={isSupabaseConfigured}
-            onAdd={handleAdd}
-          />
+        <div className="mt-6 flex w-fit items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
+          <button
+            type="button"
+            onClick={() => handleChange("fund")}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              assetType === "fund"
+                ? "bg-emerald-400/15 text-emerald-200"
+                : "text-white/50 hover:text-white"
+            }`}
+          >
+            <LineChart size={14} />
+            Chứng chỉ quỹ
+          </button>
+          <button
+            type="button"
+            onClick={() => handleChange("gold")}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              assetType === "gold"
+                ? "bg-amber-300/15 text-amber-200"
+                : "text-white/50 hover:text-white"
+            }`}
+          >
+            <Gem size={14} />
+            Vàng
+          </button>
         </div>
 
-        <TransactionList
-          key={selectedFund}
-          transactions={transactions}
-          currentNav={navData?.currentNav ?? null}
-          loading={txLoading}
-          onDelete={handleDelete}
-        />
+        {!isSupabaseConfigured ? <SetupNotice /> : null}
+
+        {ready ? (
+          assetType === "fund" ? (
+            <FundTracker />
+          ) : (
+            <GoldTracker />
+          )
+        ) : (
+          <div className="card mt-6 p-6 text-center text-xs text-white/40">
+            Đang tải...
+          </div>
+        )}
 
         <footer className="mt-8 pb-4 text-center text-[11px] leading-relaxed text-white/30">
-          Dữ liệu NAV lấy từ API công khai của Fmarket. Thông tin chỉ mang tính
-          tham khảo, không phải lời khuyên đầu tư.
+          Dữ liệu NAV từ API công khai của Fmarket, giá vàng từ vang.today.
+          Thông tin chỉ mang tính tham khảo, không phải lời khuyên đầu tư.
         </footer>
       </main>
     </div>

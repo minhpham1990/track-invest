@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "FundTrack — Theo dõi đầu tư chứng chỉ quỹ",
+  title: "FundTrack — Theo dõi đầu tư quỹ & vàng",
   description:
-    "Ghi lại từng lần đầu tư và tính lãi/lỗ theo NAV thực tế của quỹ mở trên Fmarket.",
+    "Ghi lại từng lần đầu tư chứng chỉ quỹ và vàng, tính lãi/lỗ theo NAV Fmarket và giá vàng vang.today.",
 };
 
 export default function RootLayout({

@@ -45,3 +45,57 @@ export type PortfolioSummary = {
   pnl: number;
   pnlPct: number;
 };
+
+export type PositionInput = {
+  trade_date: string;
+  amount: number;
+  units: number;
+};
+
+export type LedgerRow = {
+  id: string;
+  trade_date: string;
+  amount: number;
+  price: number;
+  quantity: number;
+  note: string | null;
+  value: number;
+  pnl: number;
+  pnlPct: number;
+  secondaryQuantity?: string;
+};
+
+export type GoldPricePoint = {
+  date: string;
+  buy: number;
+  sell: number;
+};
+
+export type GoldPriceResponse = {
+  code: string;
+  name: string;
+  currentBuy: number;
+  currentSell: number;
+  currentDate: string;
+  history: GoldPricePoint[];
+};
+
+export type GoldTransaction = {
+  id: string;
+  gold_code: string;
+  trade_date: string;
+  amount: number;
+  price: number;
+  quantity: number;
+  note: string | null;
+  created_at: string;
+};
+
+export type NewGoldTransaction = {
+  trade_date: string;
+  amount: number;
+  price: number;
+  quantity: number;
+  note: string | null;
+};
+

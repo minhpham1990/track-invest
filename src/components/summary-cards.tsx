@@ -7,11 +7,17 @@ import type { PortfolioSummary } from "@/lib/types";
 type SummaryCardsProps = {
   summary: PortfolioSummary | null;
   transactionCount: number;
+  unitsLabel?: string;
+  unitsHint?: string;
+  valueHint?: string;
 };
 
 export function SummaryCards({
   summary,
   transactionCount,
+  unitsLabel = "Tổng CCQ",
+  unitsHint = "chứng chỉ quỹ đang nắm giữ",
+  valueHint = "Theo NAV gần nhất",
 }: SummaryCardsProps) {
   const isProfit = (summary?.pnl ?? 0) >= 0;
   const PnlIcon = isProfit ? TrendingUp : TrendingDown;
@@ -27,7 +33,7 @@ export function SummaryCards({
     {
       label: "Giá trị hiện tại",
       value: summary ? formatVnd(summary.currentValue) : "—",
-      hint: "Theo NAV gần nhất",
+      hint: valueHint,
       icon: Coins,
       tone: "text-white",
     },
@@ -41,9 +47,9 @@ export function SummaryCards({
       tone: isProfit ? "text-emerald-300" : "text-rose-300",
     },
     {
-      label: "Tổng CCQ",
+      label: unitsLabel,
       value: summary ? formatNumber(summary.totalUnits, 2) : "—",
-      hint: "chứng chỉ quỹ đang nắm giữ",
+      hint: unitsHint,
       icon: Layers,
       tone: "text-amber-200",
     },
