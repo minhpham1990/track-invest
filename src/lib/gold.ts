@@ -54,7 +54,43 @@ async function cachePrices(code: string, points: GoldPricePoint[]) {
   const db = getServerSupabase();
   if (!db || points.length === 0) return;
 
-  const rows = points.map((point) => ({
+  const firstDate = points[0].date;
+  const lastDate = points[points.length - 1].date;
+
+  const { data: cached, error: readError } = await db
+    .from("gold_prices")
+    .select("price_date, buy_price, sell_price")
+    .eq("gold_code", code)
+    .gte("price_date", firstDate)
+    .lte("price_date", lastDate);
+
+  if (readError) {
+    console.error("Không đọc được giá vàng đã cache:", readError.message);
+    return;
+  }
+
+  const cachedByDate = new Map<string, GoldPricePoint>();
+  for (const row of cached ?? []) {
+    cachedByDate.set(row.price_date as string, {
+      date: row.price_date as string,
+      buy: Number(row.buy_price),
+      sell: Number(row.sell_price),
+    });
+  }
+
+  // Chỉ ghi ngày mới hoặc giá đã thay đổi, tránh upsert lại toàn bộ 30 ngày.
+  const changed = points.filter((point) => {
+    const existing = cachedByDate.get(point.date);
+    return (
+      !existing ||
+      existing.buy !== point.buy ||
+      existing.sell !== point.sell
+    );
+  });
+
+  if (changed.length === 0) return;
+
+  const rows = changed.map((point) => ({
     gold_code: code,
     price_date: point.date,
     buy_price: point.buy,

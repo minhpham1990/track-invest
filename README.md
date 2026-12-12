@@ -74,6 +74,7 @@ delete from public.transactions where note = 'Fmarket import 2026-12-12';
 - Giá lấy từ vang.today theo đơn vị **VND/lượng**. Khi mua, app dùng **giá bán ra**; khi định giá danh mục, app dùng **giá mua vào** (giá bán lại thực tế), nên chênh lệch mua/bán được phản ánh vào lãi/lỗ.
 - Hỗ trợ nhập giá theo **lượng** hoặc **chỉ** (1 lượng = 10 chỉ); số lượng luôn được lưu theo lượng và hiển thị song song cả lượng/chỉ.
 - API chỉ trả lịch sử 30 ngày gần nhất; app cache vào bảng `gold_prices` mỗi lần tải, và biểu đồ hiển thị 30 ngày gần nhất.
+- Cache chỉ upsert ngày mới hoặc ngày có giá thay đổi, không ghi lại toàn bộ 30 ngày mỗi lần tải.
 - Mua vàng cũ hơn 30 ngày: nhập giá mua thủ công ở form (form luôn cho phép sửa giá).
 
 ## Import giao dịch vàng
