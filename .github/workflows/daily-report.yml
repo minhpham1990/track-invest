@@ -1,0 +1,21 @@
+name: Daily investment report
+
+on:
+  schedule:
+    # 12:30 UTC = 19:30 Asia/Ho_Chi_Minh
+    - cron: "30 12 * * *"
+  workflow_dispatch:
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger daily report endpoint
+        env:
+          REPORT_URL: https://invest.baminh.io.vn/api/daily-report
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail --silent --show-error \
+            --request POST "$REPORT_URL" \
+            --header "Authorization: Bearer $CRON_SECRET"

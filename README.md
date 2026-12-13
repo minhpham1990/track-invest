@@ -110,11 +110,70 @@ Hoàn tác:
 delete from public.gold_transactions where note = 'Import DOHCML';
 ```
 
+## Deploy lên Vercel
+
+Repo đã sẵn sàng để deploy (Next.js App Router, middleware edge, build production pass). Cách nhanh nhất là import repo qua dashboard:
+
+1. Vào [vercel.com/new](https://vercel.com/new), chọn **Import Git Repository** → `minhpham1990/track-invest`.
+2. Framework Preset: **Next.js**; Root Directory, Build Command, Output Directory giữ mặc định.
+3. Thêm Environment Variables (cho cả **Production** và **Preview**):
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   
+   Không thêm `SUPABASE_AUTH_EMAIL`/`SUPABASE_AUTH_PASSWORD` — hai biến này chỉ dùng cho script import ở máy local.
+4. Bấm **Deploy**. Mỗi lần push lên `main`, Vercel sẽ tự build và deploy lại.
+5. Sau khi có domain, vào Supabase → **Authentication → URL Configuration**:
+   - **Site URL**: `https://your-app.vercel.app`
+   - **Redirect URLs**: thêm `https://your-app.vercel.app/**`
+6. Đảm bảo đã chạy `supabase/auth.sql`, đã tạo user đăng nhập và đã tắt sign-up công khai.
+
+Nếu dùng báo cáo Telegram, thêm các env `SUPABASE_SERVICE_ROLE_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `CRON_SECRET` như mục bên dưới.
+
+## Báo cáo Telegram hằng ngày
+
+- GitHub Actions chạy lúc **19:30 giờ VN** (12:30 UTC), gọi `POST /api/daily-report` kèm header `Authorization: Bearer <CRON_SECRET>`.
+- Endpoint đọc giao dịch, lấy NAV/giá vàng mới nhất, tính tổng tài sản, lãi/lỗ và biến động so với phiên trước, rồi gửi Telegram.
+- Tin nhắn gồm 4 dòng: tổng tài sản, biến động phiên trước, tổng lãi/lỗ, vốn đầu tư.
+- Biến động ngày được tính theo giá của lượng tài sản đang giữ tại phiên trước, nên khoản nạp thêm trong ngày không làm sai lệch con số.
+
+**1. Tạo bot Telegram**
+- Chat với `@BotFather` → `/newbot` → lấy **bot token**.
+- Nhắn một tin bất kỳ cho bot, sau đó mở `https://api.telegram.org/bot<TOKEN>/getUpdates` và lấy `result[0].message.chat.id`.
+
+**2. Env trên Vercel** (Production):
+- `SUPABASE_SERVICE_ROLE_KEY` — Supabase → Settings → API → `service_role` (chỉ dùng server-side)
+- `TELEGRAM_BOT_TOKEN`
+- `TELEGRAM_CHAT_ID`
+- `CRON_SECRET` — chuỗi bí mật bất kỳ, ví dụ tạo bằng `openssl rand -hex 32`
+
+Redeploy sau khi thêm env.
+
+**3. GitHub Actions**
+- Repo → **Settings → Secrets and variables → Actions → New repository secret**: tên `CRON_SECRET`, giá trị trùng với Vercel.
+- Workflow: `.github/workflows/daily-report.yml`. Có thể chạy tay tại tab **Actions → Daily investment report → Run workflow**.
+
+**4. Chạy thử**
+```powershell
+# Local: thêm các env trên vào .env.local rồi chạy dev
+curl.exe -X POST http://localhost:3000/api/daily-report `
+  -H "Authorization: Bearer <CRON_SECRET>"
+
+# Production
+curl.exe -X POST https://invest.baminh.io.vn/api/daily-report `
+  -H "Authorization: Bearer <CRON_SECRET>"
+```
+
+Nếu lỗi, endpoint trả JSON `{ error }` và cố gửi thêm một tin báo lỗi qua Telegram.
+
+Nếu dùng Vercel CLI: `npx vercel login` → `npx vercel link` → thêm env bằng `npx vercel env add NEXT_PUBLIC_SUPABASE_URL production` (và `preview`) → `npx vercel --prod`.
+
 ## Ghi chú bảo mật
 
 - App dùng anon key ở trình duyệt nhưng **bắt buộc đăng nhập** (Supabase Auth). Middleware chặn mọi trang khi chưa có phiên.
 - Sau khi chạy `supabase/auth.sql`, bảng `transactions` và `gold_transactions` chỉ cho role `authenticated` đọc/ghi. Bảng `funds`, `nav_history`, `gold_prices` vẫn mở cho anon để API cache giá thị trường hoạt động — đây là dữ liệu công khai, không chứa thông tin cá nhân.
 - Nên tắt **Allow new users to sign up** trong Supabase để chỉ tài khoản bạn tạo thủ công mới đăng nhập được. Nếu vẫn muốn mở sign-up, dùng phần tuỳ chọn trong `supabase/auth.sql` để giới hạn theo email.
+- Endpoint `/api/daily-report` được bảo vệ bằng `CRON_SECRET`; GitHub Actions chỉ giữ secret này, không giữ service role key.
+- `SUPABASE_SERVICE_ROLE_KEY` và `TELEGRAM_BOT_TOKEN` chỉ đặt trong env server của Vercel (và `.env.local` khi test), tuyệt đối không đặt `NEXT_PUBLIC_`.
 - Không commit `.env.local`; file này đã nằm trong `.gitignore`.
 
 ## Thêm quỹ mới
