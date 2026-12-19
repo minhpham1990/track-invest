@@ -30,7 +30,7 @@ export function AppHeader() {
             FundTrack
           </p>
           <h1 className="text-lg font-semibold text-white">
-            Theo dõi đầu tư quỹ &amp; vàng
+            Theo dõi đầu tư cá nhân
           </h1>
         </div>
       </div>
