@@ -432,36 +432,12 @@ export function OverviewTracker() {
                       {formatVnd(totalInvested)}
                     </p>
                   </div>
-                  <div>
-                    <p className="text-[10px] uppercase tracking-wide text-white/30">
-                      Quỹ
-                    </p>
-                    <p className="mt-0.5 text-[13px] font-semibold tabular-nums text-white/85">
-                      {formatVnd(fundTotals.value)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] uppercase tracking-wide text-white/30">
-                      Vàng
-                    </p>
-                    <p className="mt-0.5 text-[13px] font-semibold tabular-nums text-white/85">
-                      {formatVnd(goldTotals.value)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] uppercase tracking-wide text-white/30">
-                      Tiết kiệm
-                    </p>
-                    <p className="mt-0.5 text-[13px] font-semibold tabular-nums text-white/85">
-                      {formatVnd(savingsTotals.value)}
-                    </p>
-                  </div>
                 </div>
               </div>
             </div>
           </section>
 
-          <section className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <div className="card p-5">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[11px] uppercase tracking-wide text-white/35">
@@ -557,68 +533,6 @@ export function OverviewTracker() {
                 >
                   {savingsTotals.pnl >= 0 ? "+" : ""}
                   {formatVnd(savingsTotals.pnl)} ({formatPercent(savingsPnlPct)})
-                </span>
-              </div>
-            </div>
-
-            <div className="card p-5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] uppercase tracking-wide text-white/35">
-                  Tổng lợi nhuận
-                </p>
-                {isProfit ? (
-                  <TrendingUp size={15} className="text-white/25" />
-                ) : (
-                  <TrendingDown size={15} className="text-white/25" />
-                )}
-              </div>
-              <p
-                className={`mt-3 text-xl font-semibold tabular-nums sm:text-2xl ${
-                  isProfit ? "text-emerald-300" : "text-rose-300"
-                }`}
-              >
-                {isProfit ? "+" : ""}
-                {formatVnd(totalPnl)}
-              </p>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/40">
-                <span>
-                  Quỹ{" "}
-                  <span
-                    className={
-                      fundTotals.pnl >= 0
-                        ? "text-emerald-300"
-                        : "text-rose-300"
-                    }
-                  >
-                    {fundTotals.pnl >= 0 ? "+" : ""}
-                    {formatVnd(fundTotals.pnl)}
-                  </span>
-                </span>
-                <span>
-                  Vàng{" "}
-                  <span
-                    className={
-                      goldTotals.pnl >= 0
-                        ? "text-emerald-300"
-                        : "text-rose-300"
-                    }
-                  >
-                    {goldTotals.pnl >= 0 ? "+" : ""}
-                    {formatVnd(goldTotals.pnl)}
-                  </span>
-                </span>
-                <span>
-                  Tiết kiệm{" "}
-                  <span
-                    className={
-                      savingsTotals.pnl >= 0
-                        ? "text-emerald-300"
-                        : "text-rose-300"
-                    }
-                  >
-                    {savingsTotals.pnl >= 0 ? "+" : ""}
-                    {formatVnd(savingsTotals.pnl)}
-                  </span>
                 </span>
               </div>
             </div>
