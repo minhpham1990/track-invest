@@ -5,9 +5,11 @@ import { formatNumber, formatPercent, formatVnd } from "@/lib/format";
 type OverviewAllocationProps = {
   fundValue: number;
   goldValue: number;
+  savingsValue: number;
   totalValue: number;
   fundPnl: number;
   goldPnl: number;
+  savingsPnl: number;
   totalPnl: number;
   totalPnlPct: number;
 };
@@ -24,16 +26,21 @@ function compactVnd(value: number): string {
 export function OverviewAllocation({
   fundValue,
   goldValue,
+  savingsValue,
   totalValue,
   fundPnl,
   goldPnl,
+  savingsPnl,
   totalPnl,
   totalPnlPct,
 }: OverviewAllocationProps) {
   const fundShare = totalValue > 0 ? (fundValue / totalValue) * 100 : 0;
   const goldShare = totalValue > 0 ? (goldValue / totalValue) * 100 : 0;
+  const savingsShare =
+    totalValue > 0 ? (savingsValue / totalValue) * 100 : 0;
   const fundDash = (fundShare / 100) * CIRCUMFERENCE;
   const goldDash = (goldShare / 100) * CIRCUMFERENCE;
+  const savingsDash = (savingsShare / 100) * CIRCUMFERENCE;
   const isProfit = totalPnl >= 0;
 
   return (
@@ -48,7 +55,7 @@ export function OverviewAllocation({
           viewBox="0 0 140 140"
           className="h-44 w-44"
           role="img"
-          aria-label="Tỷ trọng quỹ và vàng"
+          aria-label="Tỷ trọng quỹ, vàng và tiết kiệm"
         >
           <circle
             cx="70"
@@ -80,6 +87,19 @@ export function OverviewAllocation({
               strokeWidth="15"
               strokeDasharray={`${goldDash} ${CIRCUMFERENCE}`}
               strokeDashoffset={-fundDash}
+              transform="rotate(-90 70 70)"
+            />
+          ) : null}
+          {savingsDash > 0 ? (
+            <circle
+              cx="70"
+              cy="70"
+              r={RADIUS}
+              fill="none"
+              stroke="#38bdf8"
+              strokeWidth="15"
+              strokeDasharray={`${savingsDash} ${CIRCUMFERENCE}`}
+              strokeDashoffset={-(fundDash + goldDash)}
               transform="rotate(-90 70 70)"
             />
           ) : null}
@@ -132,6 +152,18 @@ export function OverviewAllocation({
             </em>
           </span>
         </div>
+        <div className="flex items-center justify-between gap-3 text-xs">
+          <span className="flex items-center gap-2 text-white/65">
+            <span className="h-2 w-2 rounded-full bg-sky-400" />
+            Sổ tiết kiệm
+          </span>
+          <span className="flex items-baseline gap-2 tabular-nums">
+            <b className="font-semibold">{compactVnd(savingsValue)}</b>
+            <em className="text-[10.5px] not-italic text-white/30">
+              {formatNumber(savingsShare, 1)}%
+            </em>
+          </span>
+        </div>
       </div>
 
       <div className="mt-4 grid gap-2 border-t border-white/8 pt-3.5 text-[11px]">
@@ -155,6 +187,17 @@ export function OverviewAllocation({
           >
             {goldPnl >= 0 ? "+" : ""}
             {formatVnd(goldPnl)}
+          </b>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-white/35">Lãi tiết kiệm</span>
+          <b
+            className={`font-semibold tabular-nums ${
+              savingsPnl >= 0 ? "text-emerald-300" : "text-rose-300"
+            }`}
+          >
+            {savingsPnl >= 0 ? "+" : ""}
+            {formatVnd(savingsPnl)}
           </b>
         </div>
         <div className="flex items-center justify-between gap-3">

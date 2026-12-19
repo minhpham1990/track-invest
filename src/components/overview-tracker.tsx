@@ -19,12 +19,20 @@ import {
 import { FUND_OPTIONS } from "@/lib/funds";
 import { GOLD_OPTIONS } from "@/lib/gold-options";
 import { buildCodedSeries } from "@/lib/portfolio";
+import {
+  buildSavingsSeries,
+  getAccruedInterest,
+  getDepositStatus,
+  getMaturityDate,
+  todayIsoVn,
+} from "@/lib/savings";
 import { getSupabase } from "@/lib/supabase";
 import type {
   GoldPriceResponse,
   GoldTransaction,
   NavPoint,
   NavResponse,
+  SavingsDeposit,
   Transaction,
 } from "@/lib/types";
 
@@ -51,9 +59,11 @@ export function OverviewTracker() {
   const [goldTransactions, setGoldTransactions] = useState<GoldTransaction[]>(
     [],
   );
+  const [savingsDeposits, setSavingsDeposits] = useState<SavingsDeposit[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const load = useCallback(async () => {
     setError(null);
@@ -106,7 +116,7 @@ export function OverviewTracker() {
         return;
       }
 
-      const [fundResult, goldResult] = await Promise.all([
+      const [fundResult, goldResult, savingsResult] = await Promise.all([
         db
           .from("transactions")
           .select("*")
@@ -121,6 +131,7 @@ export function OverviewTracker() {
             "gold_code",
             GOLD_OPTIONS.map((option) => option.code),
           ),
+        db.from("savings_deposits").select("*"),
       ]);
 
       if (fundResult.error) throw new Error(fundResult.error.message);
@@ -129,9 +140,16 @@ export function OverviewTracker() {
           `${goldResult.error.message} — đã chạy supabase/gold.sql chưa?`,
         );
       }
+      if (savingsResult.error) {
+        throw new Error(
+          `${savingsResult.error.message} — đã chạy supabase/savings.sql chưa?`,
+        );
+      }
 
       setFundTransactions((fundResult.data ?? []) as Transaction[]);
       setGoldTransactions((goldResult.data ?? []) as GoldTransaction[]);
+      setSavingsDeposits((savingsResult.data ?? []) as SavingsDeposit[]);
+      setNowMs(Date.now());
     } catch (loadError) {
       setError(
         loadError instanceof Error
@@ -145,8 +163,14 @@ export function OverviewTracker() {
     void load().finally(() => setLoading(false));
   }, [load]);
 
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   async function handleRefresh() {
     setRefreshing(true);
+    setNowMs(Date.now());
     await load();
     setRefreshing(false);
   }
@@ -225,11 +249,44 @@ export function OverviewTracker() {
     }).sort((a, b) => b.value - a.value);
   }, [goldPrices, goldTransactions]);
 
+  const savingsRows = useMemo<BaseRow[]>(() => {
+    return savingsDeposits
+      .map((deposit) => {
+        const principal = Number(deposit.principal);
+        const interest = getAccruedInterest(deposit, nowMs);
+        const value = principal + interest;
+        const status = getDepositStatus(deposit, nowMs);
+        const maturity = getMaturityDate(deposit);
+        const statusText =
+          status.kind === "active"
+            ? `${deposit.term_months} tháng · còn ${status.remainingDays} ngày`
+            : status.kind === "matures_today"
+              ? `${deposit.term_months} tháng · đáo hạn hôm nay`
+              : `${deposit.term_months} tháng · đã đáo hạn`;
+
+        return {
+          key: `savings-${deposit.id}`,
+          type: "savings" as const,
+          code: deposit.bank_name,
+          detail: `${formatNumber(Number(deposit.interest_rate), 1)}%/năm · kỳ hạn ${deposit.term_months} tháng · đáo hạn ${formatDate(maturity)}`,
+          quantity: statusText,
+          amount: principal,
+          value,
+          pnl: interest,
+          pnlPct: principal > 0 ? (interest / principal) * 100 : 0,
+        };
+      })
+      .sort((a, b) => b.value - a.value);
+  }, [savingsDeposits, nowMs]);
+
   const fundTotals = useMemo(() => sumRows(fundRows), [fundRows]);
   const goldTotals = useMemo(() => sumRows(goldRows), [goldRows]);
+  const savingsTotals = useMemo(() => sumRows(savingsRows), [savingsRows]);
 
-  const totalInvested = fundTotals.amount + goldTotals.amount;
-  const totalValue = fundTotals.value + goldTotals.value;
+  const totalInvested =
+    fundTotals.amount + goldTotals.amount + savingsTotals.amount;
+  const totalValue =
+    fundTotals.value + goldTotals.value + savingsTotals.value;
   const totalPnl = totalValue - totalInvested;
   const totalPnlPct = totalInvested > 0 ? (totalPnl / totalInvested) * 100 : 0;
   const isProfit = totalPnl >= 0;
@@ -238,15 +295,19 @@ export function OverviewTracker() {
     fundTotals.amount > 0 ? (fundTotals.pnl / fundTotals.amount) * 100 : 0;
   const goldPnlPct =
     goldTotals.amount > 0 ? (goldTotals.pnl / goldTotals.amount) * 100 : 0;
+  const savingsPnlPct =
+    savingsTotals.amount > 0
+      ? (savingsTotals.pnl / savingsTotals.amount) * 100
+      : 0;
 
   const allRows = useMemo<OverviewPositionRow[]>(() => {
-    return [...fundRows, ...goldRows]
+    return [...fundRows, ...goldRows, ...savingsRows]
       .sort((a, b) => b.value - a.value)
       .map((row) => ({
         ...row,
         share: totalValue > 0 ? (row.value / totalValue) * 100 : 0,
       }));
-  }, [fundRows, goldRows, totalValue]);
+  }, [fundRows, goldRows, savingsRows, totalValue]);
 
   const fundSeries = useMemo(() => {
     const histories: Record<string, NavPoint[]> = {};
@@ -285,16 +346,22 @@ export function OverviewTracker() {
     );
   }, [goldPrices, goldTransactions]);
 
+  const savingsSeries = useMemo(
+    () => buildSavingsSeries(savingsDeposits, nowMs),
+    [savingsDeposits, nowMs],
+  );
+
   const updatedDate = useMemo(() => {
     const dates = [
       ...Object.values(fundNav).map((data) => data.currentNavDate),
       ...Object.values(goldPrices).map((data) => data.currentDate),
+      ...(savingsDeposits.length > 0 ? [todayIsoVn(nowMs)] : []),
     ]
       .filter(Boolean)
       .sort();
 
     return dates.length > 0 ? dates[dates.length - 1] : todayIso();
-  }, [fundNav, goldPrices]);
+  }, [fundNav, goldPrices, savingsDeposits, nowMs]);
 
   const hasData = Object.keys(fundNav).length > 0;
 
@@ -321,7 +388,7 @@ export function OverviewTracker() {
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-white/40">
                   <span>Cập nhật {formatDate(updatedDate)}</span>
                   <span>·</span>
-                  <span>{allRows.length} vị thế đang nắm giữ · Quỹ + Vàng</span>
+                  <span>{allRows.length} vị thế đang nắm giữ · Quỹ + Vàng + Tiết kiệm</span>
                   <button
                     type="button"
                     onClick={handleRefresh}
@@ -381,12 +448,20 @@ export function OverviewTracker() {
                       {formatVnd(goldTotals.value)}
                     </p>
                   </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wide text-white/30">
+                      Tiết kiệm
+                    </p>
+                    <p className="mt-0.5 text-[13px] font-semibold tabular-nums text-white/85">
+                      {formatVnd(savingsTotals.value)}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
           </section>
 
-          <section className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <section className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div className="card p-5">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[11px] uppercase tracking-wide text-white/35">
@@ -457,6 +532,38 @@ export function OverviewTracker() {
             <div className="card p-5">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[11px] uppercase tracking-wide text-white/35">
+                  Sổ tiết kiệm
+                </p>
+                <span className="rounded-md border border-sky-400/25 bg-sky-400/10 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-sky-300">
+                  {savingsDeposits.length} SỔ
+                </span>
+              </div>
+              <p className="mt-3 text-xl font-semibold tabular-nums text-white sm:text-2xl">
+                {formatVnd(savingsTotals.value)}
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/40">
+                <span>
+                  Vốn{" "}
+                  <span className="text-white/70">
+                    {formatVnd(savingsTotals.amount)}
+                  </span>
+                </span>
+                <span
+                  className={
+                    savingsTotals.pnl >= 0
+                      ? "text-emerald-300"
+                      : "text-rose-300"
+                  }
+                >
+                  {savingsTotals.pnl >= 0 ? "+" : ""}
+                  {formatVnd(savingsTotals.pnl)} ({formatPercent(savingsPnlPct)})
+                </span>
+              </div>
+            </div>
+
+            <div className="card p-5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] uppercase tracking-wide text-white/35">
                   Tổng lợi nhuận
                 </p>
                 {isProfit ? (
@@ -500,6 +607,19 @@ export function OverviewTracker() {
                     {formatVnd(goldTotals.pnl)}
                   </span>
                 </span>
+                <span>
+                  Tiết kiệm{" "}
+                  <span
+                    className={
+                      savingsTotals.pnl >= 0
+                        ? "text-emerald-300"
+                        : "text-rose-300"
+                    }
+                  >
+                    {savingsTotals.pnl >= 0 ? "+" : ""}
+                    {formatVnd(savingsTotals.pnl)}
+                  </span>
+                </span>
               </div>
             </div>
           </section>
@@ -508,6 +628,7 @@ export function OverviewTracker() {
             <OverviewChart
               fundSeries={fundSeries}
               goldSeries={goldSeries}
+              savingsSeries={savingsSeries}
               fundStats={{
                 invested: fundTotals.amount,
                 value: fundTotals.value,
@@ -520,14 +641,22 @@ export function OverviewTracker() {
                 pnl: goldTotals.pnl,
                 pnlPct: goldPnlPct,
               }}
+              savingsStats={{
+                invested: savingsTotals.amount,
+                value: savingsTotals.value,
+                pnl: savingsTotals.pnl,
+                pnlPct: savingsPnlPct,
+              }}
               loading={loading}
             />
             <OverviewAllocation
               fundValue={fundTotals.value}
               goldValue={goldTotals.value}
+              savingsValue={savingsTotals.value}
               totalValue={totalValue}
               fundPnl={fundTotals.pnl}
               goldPnl={goldTotals.pnl}
+              savingsPnl={savingsTotals.pnl}
               totalPnl={totalPnl}
               totalPnlPct={totalPnlPct}
             />

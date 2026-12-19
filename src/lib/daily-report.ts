@@ -4,6 +4,7 @@ import { FUND_OPTIONS } from "./funds";
 import { getGoldPrices } from "./gold";
 import { GOLD_OPTIONS } from "./gold-options";
 import { formatPercent, formatVnd } from "./format";
+import { getAccruedInterest } from "./savings";
 import { getAdminSupabase } from "./supabase-server";
 
 type FundTransactionRow = {
@@ -20,10 +21,18 @@ type GoldTransactionRow = {
   quantity: number;
 };
 
+type SavingsDepositRow = {
+  bank_name: string;
+  principal: number;
+  interest_rate: number;
+  term_months: number;
+  start_date: string;
+};
+
 type ReportAsset = {
   code: string;
   name: string;
-  type: "fund" | "gold";
+  type: "fund" | "gold" | "savings";
   value: number;
   invested: number;
   pnl: number;
@@ -43,6 +52,8 @@ export type DailyReport = {
   fundDelta: number;
   goldValue: number;
   goldDelta: number;
+  savingsValue: number;
+  savingsDelta: number;
   assets: ReportAsset[];
   failures: string[];
   message: string;
@@ -83,7 +94,7 @@ function signedMoney(value: number): string {
   return `${value > 0 ? "+" : ""}${formatVnd(value)}`;
 }
 
-function sumAssets(assets: ReportAsset[], type: "fund" | "gold") {
+function sumAssets(assets: ReportAsset[], type: ReportAsset["type"]) {
   return assets
     .filter((asset) => asset.type === type)
     .reduce(
@@ -100,21 +111,29 @@ function sumAssets(assets: ReportAsset[], type: "fund" | "gold") {
 export async function buildDailyReport(): Promise<DailyReport> {
   const db = await getReportClient();
 
-  const [fundTxResult, goldTxResult, fundPriceResults, goldPriceResults] =
-    await Promise.all([
-      db
-        .from("transactions")
-        .select("fund_code, trade_date, amount, units"),
-      db
-        .from("gold_transactions")
-        .select("gold_code, trade_date, amount, quantity"),
-      Promise.allSettled(
-        FUND_OPTIONS.map((fund) => getFundNav(fund.code)),
-      ),
-      Promise.allSettled(
-        GOLD_OPTIONS.map((option) => getGoldPrices(option.code)),
-      ),
-    ]);
+  const [
+    fundTxResult,
+    goldTxResult,
+    savingsTxResult,
+    fundPriceResults,
+    goldPriceResults,
+  ] = await Promise.all([
+    db
+      .from("transactions")
+      .select("fund_code, trade_date, amount, units"),
+    db
+      .from("gold_transactions")
+      .select("gold_code, trade_date, amount, quantity"),
+    db
+      .from("savings_deposits")
+      .select("bank_name, principal, interest_rate, term_months, start_date"),
+    Promise.allSettled(
+      FUND_OPTIONS.map((fund) => getFundNav(fund.code)),
+    ),
+    Promise.allSettled(
+      GOLD_OPTIONS.map((option) => getGoldPrices(option.code)),
+    ),
+  ]);
 
   if (fundTxResult.error) {
     throw new Error(
@@ -124,6 +143,11 @@ export async function buildDailyReport(): Promise<DailyReport> {
   if (goldTxResult.error) {
     throw new Error(
       `Không đọc được bảng gold_transactions: ${goldTxResult.error.message}`,
+    );
+  }
+  if (savingsTxResult.error) {
+    throw new Error(
+      `Không đọc được bảng savings_deposits: ${savingsTxResult.error.message}`,
     );
   }
 
@@ -140,6 +164,14 @@ export async function buildDailyReport(): Promise<DailyReport> {
     amount: Number(row.amount),
     quantity: Number(row.quantity),
   })) as GoldTransactionRow[];
+
+  const savingsDeposits = (savingsTxResult.data ?? []).map((row) => ({
+    bank_name: row.bank_name as string,
+    principal: Number(row.principal),
+    interest_rate: Number(row.interest_rate),
+    term_months: Number(row.term_months),
+    start_date: row.start_date as string,
+  })) as SavingsDepositRow[];
 
   const assets: ReportAsset[] = [];
   const failures: string[] = [];
@@ -227,15 +259,41 @@ export async function buildDailyReport(): Promise<DailyReport> {
     });
   });
 
+  const now = new Date();
+  const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
+  savingsDeposits.forEach((deposit) => {
+    const principal = Number(deposit.principal);
+    const interest = getAccruedInterest(deposit, now);
+    const previousInterest = getAccruedInterest(deposit, oneDayAgo);
+    const delta = interest - previousInterest;
+    const value = principal + interest;
+
+    assets.push({
+      code: deposit.bank_name,
+      name: `Sổ tiết kiệm ${deposit.bank_name}`,
+      type: "savings",
+      value,
+      invested: principal,
+      pnl: interest,
+      delta,
+      previousValue: value - delta,
+    });
+  });
+
   const fundTotals = sumAssets(assets, "fund");
   const goldTotals = sumAssets(assets, "gold");
+  const savingsTotals = sumAssets(assets, "savings");
 
-  const totalValue = fundTotals.value + goldTotals.value;
-  const totalInvested = fundTotals.invested + goldTotals.invested;
+  const totalValue =
+    fundTotals.value + goldTotals.value + savingsTotals.value;
+  const totalInvested =
+    fundTotals.invested + goldTotals.invested + savingsTotals.invested;
   const totalPnl = totalValue - totalInvested;
   const totalPnlPct =
     totalInvested > 0 ? (totalPnl / totalInvested) * 100 : 0;
-  const dailyDelta = fundTotals.delta + goldTotals.delta;
+  const dailyDelta =
+    fundTotals.delta + goldTotals.delta + savingsTotals.delta;
   const previousValue = assets.reduce(
     (sum, asset) => sum + asset.previousValue,
     0,
@@ -249,13 +307,21 @@ export async function buildDailyReport(): Promise<DailyReport> {
     year: "numeric",
   }).format(new Date());
 
-  const message = [
+  const messageLines = [
     `<b>FundTrack · ${dateLabel}</b>`,
     `Tổng tài sản: <b>${formatVnd(totalValue)}</b>`,
     `Biến động phiên trước: <b>${signedMoney(dailyDelta)} (${formatPercent(dailyPct)})</b>`,
     `Tổng lãi/lỗ: <b>${signedMoney(totalPnl)} (${formatPercent(totalPnlPct)})</b>`,
     `Vốn đầu tư: ${formatVnd(totalInvested)}`,
-  ].join("\n");
+  ];
+
+  if (savingsDeposits.length > 0) {
+    messageLines.push(
+      `Quỹ ${formatVnd(fundTotals.value)} · Vàng ${formatVnd(goldTotals.value)} · Tiết kiệm ${formatVnd(savingsTotals.value)}`,
+    );
+  }
+
+  const message = messageLines.join("\n");
 
   return {
     dateLabel,
@@ -269,6 +335,8 @@ export async function buildDailyReport(): Promise<DailyReport> {
     fundDelta: fundTotals.delta,
     goldValue: goldTotals.value,
     goldDelta: goldTotals.delta,
+    savingsValue: savingsTotals.value,
+    savingsDelta: savingsTotals.delta,
     assets,
     failures,
     message,

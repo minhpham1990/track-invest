@@ -19,7 +19,7 @@ import {
 import type { PortfolioSeriesPoint } from "@/lib/types";
 import { ChartTooltip } from "./chart-tooltip";
 
-type Category = "fund" | "gold";
+type Category = "fund" | "gold" | "savings";
 
 type CategoryStats = {
   invested: number;
@@ -31,8 +31,10 @@ type CategoryStats = {
 type OverviewChartProps = {
   fundSeries: PortfolioSeriesPoint[];
   goldSeries: PortfolioSeriesPoint[];
+  savingsSeries: PortfolioSeriesPoint[];
   fundStats: CategoryStats;
   goldStats: CategoryStats;
+  savingsStats: CategoryStats;
   loading: boolean;
 };
 
@@ -43,17 +45,35 @@ function shortDate(value: string): string {
 export function OverviewChart({
   fundSeries,
   goldSeries,
+  savingsSeries,
   fundStats,
   goldStats,
+  savingsStats,
   loading,
 }: OverviewChartProps) {
   const [category, setCategory] = useState<Category>("fund");
 
   const isFund = category === "fund";
-  const series = isFund ? fundSeries : goldSeries;
-  const stats = isFund ? fundStats : goldStats;
-  const accentColor = isFund ? "#34d399" : "#fbbf24";
-  const fillId = isFund ? "overviewFundFill" : "overviewGoldFill";
+  const isGold = category === "gold";
+  const isSavings = category === "savings";
+  const series = isFund ? fundSeries : isGold ? goldSeries : savingsSeries;
+  const stats = isFund ? fundStats : isGold ? goldStats : savingsStats;
+  const accentColor = isFund ? "#34d399" : isGold ? "#fbbf24" : "#38bdf8";
+  const accentDotClass = isFund
+    ? "bg-emerald-400"
+    : isGold
+      ? "bg-amber-300"
+      : "bg-sky-400";
+  const fillId = isFund
+    ? "overviewFundFill"
+    : isGold
+      ? "overviewGoldFill"
+      : "overviewSavingsFill";
+  const subtitle = isFund
+    ? "Giá trị theo NAV so với vốn tích luỹ"
+    : isGold
+      ? "Giá trị theo giá vàng mua vào so với vốn tích luỹ"
+      : "Gốc + lãi cộng dồn theo ngày so với vốn đã gửi";
   const isProfit = stats.pnl >= 0;
 
   return (
@@ -63,9 +83,7 @@ export function OverviewChart({
           <h2 className="text-sm font-semibold text-white">
             Hiệu suất từng danh mục
           </h2>
-          <p className="mt-0.5 text-xs text-white/40">
-            Giá trị theo NAV/giá vàng so với vốn tích luỹ
-          </p>
+          <p className="mt-0.5 text-xs text-white/40">{subtitle}</p>
         </div>
 
         <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
@@ -84,23 +102,30 @@ export function OverviewChart({
             type="button"
             onClick={() => setCategory("gold")}
             className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
-              !isFund
+              isGold
                 ? "bg-amber-300/15 text-amber-200"
                 : "text-white/45 hover:text-white"
             }`}
           >
             Vàng
           </button>
+          <button
+            type="button"
+            onClick={() => setCategory("savings")}
+            className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+              isSavings
+                ? "bg-sky-400/15 text-sky-200"
+                : "text-white/45 hover:text-white"
+            }`}
+          >
+            Sổ tiết kiệm
+          </button>
         </div>
       </div>
 
       <div className="mt-3 flex items-center gap-4 text-[11px] text-white/50">
         <span className="flex items-center gap-1.5">
-          <span
-            className={`h-2 w-2 rounded-full ${
-              isFund ? "bg-emerald-400" : "bg-amber-300"
-            }`}
-          />
+          <span className={`h-2 w-2 rounded-full ${accentDotClass}`} />
           Giá trị
         </span>
         <span className="flex items-center gap-1.5">

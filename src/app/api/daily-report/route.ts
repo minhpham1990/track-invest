@@ -37,6 +37,8 @@ async function handle(request: Request) {
       date: report.dateLabel,
       totalValue: report.totalValue,
       dailyDelta: report.dailyDelta,
+      savingsValue: report.savingsValue,
+      savingsDelta: report.savingsDelta,
       failures: report.failures,
       message: report.message,
     });

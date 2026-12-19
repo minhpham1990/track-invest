@@ -103,3 +103,23 @@ export type NewGoldTransaction = {
   note: string | null;
 };
 
+export type SavingsDeposit = {
+  id: string;
+  bank_name: string;
+  principal: number;
+  interest_rate: number;
+  term_months: number;
+  start_date: string;
+  note: string | null;
+  created_at: string;
+};
+
+export type NewSavingsDeposit = {
+  bank_name: string;
+  principal: number;
+  interest_rate: number;
+  term_months: number;
+  start_date: string;
+  note: string | null;
+};
+

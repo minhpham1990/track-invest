@@ -10,6 +10,7 @@ type SummaryCardsProps = {
   unitsLabel?: string;
   unitsHint?: string;
   valueHint?: string;
+  unitsDigits?: number;
 };
 
 export function SummaryCards({
@@ -18,6 +19,7 @@ export function SummaryCards({
   unitsLabel = "Tổng CCQ",
   unitsHint = "chứng chỉ quỹ đang nắm giữ",
   valueHint = "Theo NAV gần nhất",
+  unitsDigits = 2,
 }: SummaryCardsProps) {
   const isProfit = (summary?.pnl ?? 0) >= 0;
   const PnlIcon = isProfit ? TrendingUp : TrendingDown;
@@ -48,7 +50,7 @@ export function SummaryCards({
     },
     {
       label: unitsLabel,
-      value: summary ? formatNumber(summary.totalUnits, 2) : "—",
+      value: summary ? formatNumber(summary.totalUnits, unitsDigits) : "—",
       hint: unitsHint,
       icon: Layers,
       tone: "text-amber-200",

@@ -21,7 +21,7 @@ type PortfolioChartProps = {
   title?: string;
   subtitle?: string;
   loadingText?: string;
-  accent?: "emerald" | "amber";
+  accent?: "emerald" | "amber" | "sky";
   action?: ReactNode;
 };
 
@@ -38,9 +38,20 @@ export function PortfolioChart({
   accent = "emerald",
   action,
 }: PortfolioChartProps) {
-  const accentColor = accent === "amber" ? "#fbbf24" : "#34d399";
-  const accentDotClass = accent === "amber" ? "bg-amber-300" : "bg-emerald-400";
-  const fillId = accent === "amber" ? "valueFillAmber" : "valueFillEmerald";
+  const accentColor =
+    accent === "amber" ? "#fbbf24" : accent === "sky" ? "#38bdf8" : "#34d399";
+  const accentDotClass =
+    accent === "amber"
+      ? "bg-amber-300"
+      : accent === "sky"
+        ? "bg-sky-400"
+        : "bg-emerald-400";
+  const fillId =
+    accent === "amber"
+      ? "valueFillAmber"
+      : accent === "sky"
+        ? "valueFillSky"
+        : "valueFillEmerald";
 
   return (
     <section className="card p-5">

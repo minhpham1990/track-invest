@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Gem, LayoutDashboard, LineChart } from "lucide-react";
+import { Gem, LayoutDashboard, LineChart, PiggyBank } from "lucide-react";
 import { AppHeader } from "./app-header";
 import { FundTracker } from "./fund-tracker";
 import { GoldTracker } from "./gold-tracker";
 import { OverviewTracker } from "./overview-tracker";
+import { SavingsTracker } from "./savings-tracker";
 import { SetupNotice } from "./setup-notice";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
-type AssetType = "overview" | "fund" | "gold";
+type AssetType = "overview" | "fund" | "gold" | "savings";
 
 const ASSET_STORAGE_KEY = "fundtrack.asset-type";
 
@@ -20,7 +21,12 @@ export function Dashboard() {
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(ASSET_STORAGE_KEY);
-      if (stored === "overview" || stored === "fund" || stored === "gold") {
+      if (
+        stored === "overview" ||
+        stored === "fund" ||
+        stored === "gold" ||
+        stored === "savings"
+      ) {
         setAssetType(stored);
       }
     } catch {
@@ -80,6 +86,18 @@ export function Dashboard() {
             <Gem size={14} />
             Vàng
           </button>
+          <button
+            type="button"
+            onClick={() => handleChange("savings")}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              assetType === "savings"
+                ? "bg-sky-400/15 text-sky-200"
+                : "text-white/50 hover:text-white"
+            }`}
+          >
+            <PiggyBank size={14} />
+            Sổ tiết kiệm
+          </button>
         </div>
 
         {!isSupabaseConfigured ? <SetupNotice /> : null}
@@ -89,8 +107,10 @@ export function Dashboard() {
             <OverviewTracker />
           ) : assetType === "fund" ? (
             <FundTracker />
-          ) : (
+          ) : assetType === "gold" ? (
             <GoldTracker />
+          ) : (
+            <SavingsTracker />
           )
         ) : (
           <div className="card mt-6 p-6 text-center text-xs text-white/40">
@@ -99,8 +119,9 @@ export function Dashboard() {
         )}
 
         <footer className="mt-8 pb-4 text-center text-[11px] leading-relaxed text-white/30">
-          Dữ liệu NAV từ API công khai của Fmarket, giá vàng từ vang.today.
-          Thông tin chỉ mang tính tham khảo, không phải lời khuyên đầu tư.
+          Dữ liệu NAV từ API công khai của Fmarket, giá vàng từ vang.today. Lãi
+          sổ tiết kiệm tự tính theo công thức lãi đơn. Thông tin chỉ mang tính
+          tham khảo, không phải lời khuyên đầu tư.
         </footer>
       </main>
     </div>

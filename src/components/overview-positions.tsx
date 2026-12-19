@@ -4,7 +4,7 @@ import { formatNumber, formatPercent, formatVnd } from "@/lib/format";
 
 export type OverviewPositionRow = {
   key: string;
-  type: "fund" | "gold";
+  type: "fund" | "gold" | "savings";
   code: string;
   detail: string;
   quantity: string;
@@ -40,7 +40,8 @@ export function OverviewPositions({ rows, loading }: OverviewPositionsProps) {
             Danh mục chi tiết
           </h2>
           <p className="mt-0.5 text-xs text-white/40">
-            Quỹ theo NAV gần nhất · Vàng theo giá mua vào
+            Quỹ theo NAV gần nhất · Vàng theo giá mua vào · Tiết kiệm theo lãi
+            cộng dồn
           </p>
         </div>
         <span className="rounded-md border border-emerald-400/25 bg-emerald-400/10 px-2 py-0.5 text-[11px] text-emerald-300">
@@ -56,7 +57,7 @@ export function OverviewPositions({ rows, loading }: OverviewPositionsProps) {
         <div className="mt-6 flex flex-col items-center gap-1 py-8 text-center">
           <p className="text-sm text-white/50">Chưa có vị thế nào</p>
           <p className="text-xs text-white/35">
-            Thêm khoản đầu tư quỹ hoặc vàng để xem tổng quan.
+            Thêm khoản đầu tư quỹ, vàng hoặc sổ tiết kiệm để xem tổng quan.
           </p>
         </div>
       ) : (
@@ -76,6 +77,7 @@ export function OverviewPositions({ rows, loading }: OverviewPositionsProps) {
               {rows.map((row) => {
                 const isProfit = row.pnl >= 0;
                 const isFund = row.type === "fund";
+                const isGold = row.type === "gold";
 
                 return (
                   <tr
@@ -88,10 +90,12 @@ export function OverviewPositions({ rows, loading }: OverviewPositionsProps) {
                           className={`inline-flex rounded-md border px-1.5 py-0.5 text-[9px] font-semibold tracking-wide ${
                             isFund
                               ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300"
-                              : "border-amber-300/25 bg-amber-300/10 text-amber-200"
+                              : isGold
+                                ? "border-amber-300/25 bg-amber-300/10 text-amber-200"
+                                : "border-sky-400/25 bg-sky-400/10 text-sky-300"
                           }`}
                         >
-                          {isFund ? "QUỸ" : "VÀNG"}
+                          {isFund ? "QUỸ" : isGold ? "VÀNG" : "TIẾT KIỆM"}
                         </span>
                         <span className="font-medium text-white/85">
                           {row.code}
@@ -130,7 +134,11 @@ export function OverviewPositions({ rows, loading }: OverviewPositionsProps) {
                       <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/[0.07]">
                         <div
                           className={`h-full rounded-full ${
-                            isFund ? "bg-emerald-400" : "bg-amber-300"
+                            isFund
+                              ? "bg-emerald-400"
+                              : isGold
+                                ? "bg-amber-300"
+                                : "bg-sky-400"
                           }`}
                           style={{ width: `${Math.min(row.share, 100)}%` }}
                         />

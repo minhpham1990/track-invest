@@ -13,7 +13,7 @@ create policy "gold_transactions authenticated access" on public.gold_transactio
 
 -- TUỲ CHỌN: chỉ cho đúng một email truy cập dữ liệu.
 -- Nếu đã tắt "Allow new users to sign up" thì không bắt buộc.
--- Thay you@example.com bằng email đăng nhập của bạn rồi bỏ comment 6 dòng dưới:
+-- Thay you@example.com bằng email đăng nhập của bạn rồi bỏ comment các dòng dưới:
 -- drop policy if exists "transactions authenticated access" on public.transactions;
 -- drop policy if exists "gold_transactions authenticated access" on public.gold_transactions;
 -- create policy "transactions owner access" on public.transactions
@@ -21,6 +21,11 @@ create policy "gold_transactions authenticated access" on public.gold_transactio
 --   using ((auth.jwt() ->> 'email') = 'you@example.com')
 --   with check ((auth.jwt() ->> 'email') = 'you@example.com');
 -- create policy "gold_transactions owner access" on public.gold_transactions
+--   for all to authenticated
+--   using ((auth.jwt() ->> 'email') = 'you@example.com')
+--   with check ((auth.jwt() ->> 'email') = 'you@example.com');
+-- drop policy if exists "savings_deposits authenticated access" on public.savings_deposits;
+-- create policy "savings_deposits owner access" on public.savings_deposits
 --   for all to authenticated
 --   using ((auth.jwt() ->> 'email') = 'you@example.com')
 --   with check ((auth.jwt() ->> 'email') = 'you@example.com');

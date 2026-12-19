@@ -1,12 +1,13 @@
 # FundTrack
 
-Webapp ghi lại từng lần đầu tư **chứng chỉ quỹ** và **vàng**, tính lãi/lỗ theo NAV thực tế của quỹ mở trên [Fmarket](https://fmarket.vn) và giá vàng từ [vang.today](https://www.vang.today). Quỹ hỗ trợ sẵn: **MBVF**, **VNDBF**, **VESAF**, **VMEEF**. Loại vàng: **DOHCML**, **SJ9999**.
+Webapp ghi lại từng lần đầu tư **chứng chỉ quỹ**, **vàng** và **sổ tiết kiệm**, tính lãi/lỗ theo NAV thực tế của quỹ mở trên [Fmarket](https://fmarket.vn) và giá vàng từ [vang.today](https://www.vang.today). Quỹ hỗ trợ sẵn: **MBVF**, **VNDBF**, **VESAF**, **VMEEF**. Loại vàng: **DOHCML**, **SJ9999**.
 
 ## Tính năng
 
-- Tab **Tổng quan**: tổng tài sản quỹ + vàng, tổng lãi/lỗ, phân bổ, biểu đồ hiệu suất theo từng danh mục và bảng vị thế chi tiết.
+- Tab **Tổng quan**: tổng tài sản quỹ + vàng + sổ tiết kiệm, tổng lãi/lỗ, phân bổ, biểu đồ hiệu suất theo từng danh mục và bảng vị thế chi tiết.
 - **Đăng nhập** bằng Supabase Auth; dữ liệu giao dịch chỉ đọc/ghi khi đã đăng nhập.
-- Tab **Chứng chỉ quỹ** / **Vàng**, lựa chọn được lưu lại cho lần mở sau.
+- Tab **Chứng chỉ quỹ** / **Vàng** / **Sổ tiết kiệm**, lựa chọn được lưu lại cho lần mở sau.
+- Tab **Sổ tiết kiệm**: lãi đơn trả cuối kỳ (`gốc × lãi suất/năm × số ngày gửi / 365`), tự tính ngày đáo hạn (clamp ngày cuối tháng), lãi cộng dồn cập nhật theo ngày và trạng thái đang gửi / đáo hạn hôm nay / đã đáo hạn.
 - Chọn quỹ đang theo dõi (MBVF / VNDBF / VESAF / VMEEF).
 - Nhập số tiền đầu tư theo từng lần và ngày giao dịch (dữ liệu lưu ở Supabase, tách riêng theo quỹ/loại vàng).
 - Tự động lấy NAV lịch sử từ API Fmarket, quy đổi ra số CCQ nhận được: `CCQ = số tiền / NAV`.
@@ -35,9 +36,9 @@ npm run dev
 
 ### 1. Tạo Supabase project
 
-Tạo project tại [supabase.com](https://supabase.com), mở **SQL Editor** và chạy toàn bộ nội dung file [`supabase/schema.sql`](./supabase/schema.sql). File này tạo các bảng `funds`, `transactions`, `nav_history`, `gold_transactions`, `gold_prices`, bật RLS với policy single-user và seed danh sách quỹ.
+Tạo project tại [supabase.com](https://supabase.com), mở **SQL Editor** và chạy toàn bộ nội dung file [`supabase/schema.sql`](./supabase/schema.sql). File này tạo các bảng `funds`, `transactions`, `nav_history`, `gold_transactions`, `gold_prices`, `savings_deposits`, bật RLS với policy single-user và seed danh sách quỹ.
 
-Nếu project đã cài đặt từ trước, chạy thêm [`supabase/gold.sql`](./supabase/gold.sql) (bảng vàng) và [`supabase/auth.sql`](./supabase/auth.sql) (bật đăng nhập).
+Nếu project đã cài đặt từ trước, chạy thêm [`supabase/gold.sql`](./supabase/gold.sql) (bảng vàng), [`supabase/savings.sql`](./supabase/savings.sql) (sổ tiết kiệm) và [`supabase/auth.sql`](./supabase/auth.sql) (bật đăng nhập).
 
 ### 2. Điền env
 
@@ -90,6 +91,16 @@ delete from public.transactions where note = 'Fmarket import 2026-12-12';
 - Cache chỉ upsert ngày mới hoặc ngày có giá thay đổi, không ghi lại toàn bộ 30 ngày mỗi lần tải.
 - Mua vàng cũ hơn 30 ngày: nhập giá mua thủ công ở form (form luôn cho phép sửa giá).
 
+## Sổ tiết kiệm
+
+- Mỗi sổ lưu: ngân hàng, số tiền gửi, lãi suất %/năm, kỳ hạn (tháng), ngày gửi và ghi chú.
+- Lãi đơn trả cuối kỳ: `lãi = gốc × lãi suất%/năm × số ngày gửi / 365`, cộng dồn theo số ngày nguyên và dừng khi đáo hạn.
+- Ngày đáo hạn = ngày gửi + kỳ hạn tháng (ngày cuối tháng được clamp, ví dụ 31/01 + 1 tháng → 28/02 hoặc 29/02).
+- Lãi cập nhật theo ngày (giá trị đổi khi sang ngày mới); không tick theo giây và không cần Supabase Realtime.
+- Danh sách ngân hàng gợi ý nằm ở [`src/lib/savings.ts`](./src/lib/savings.ts); vẫn có thể nhập tên ngân hàng tự do.
+- Thêm sổ cũ hơn hôm nay: chọn ngày gửi trong quá khứ, app tự tính lãi đã tích luỹ tới hiện tại.
+- Tab Tổng quan và báo cáo Telegram đã tính gồm giá trị/lãi sổ tiết kiệm.
+
 ## Import giao dịch vàng
 
 File JSON cần có mảng `transactions` với `date`, `purchase_amount_vnd`, `quantity`, `unit_price_vnd` (ví dụ `import_data/gold_transactions_doji.json`):
@@ -132,8 +143,8 @@ Nếu dùng báo cáo Telegram, thêm các env `SUPABASE_SERVICE_ROLE_KEY`, `TEL
 ## Báo cáo Telegram hằng ngày
 
 - GitHub Actions chạy lúc **19:30 giờ VN** (12:30 UTC), gọi `POST /api/daily-report` kèm header `Authorization: Bearer <CRON_SECRET>`.
-- Endpoint đọc giao dịch, lấy NAV/giá vàng mới nhất, tính tổng tài sản, lãi/lỗ và biến động so với phiên trước, rồi gửi Telegram.
-- Tin nhắn gồm 4 dòng: tổng tài sản, biến động phiên trước, tổng lãi/lỗ, vốn đầu tư.
+- Endpoint đọc giao dịch, lấy NAV/giá vàng mới nhất, tính tổng tài sản, lãi/lỗ và biến động so với phiên trước (gồm cả sổ tiết kiệm), rồi gửi Telegram.
+- Tin nhắn gồm 4 dòng: tổng tài sản, biến động phiên trước, tổng lãi/lỗ, vốn đầu tư; thêm 1 dòng breakdown Quỹ · Vàng · Tiết kiệm nếu có sổ tiết kiệm.
 - Biến động ngày được tính theo giá của lượng tài sản đang giữ tại phiên trước, nên khoản nạp thêm trong ngày không làm sai lệch con số.
 
 **1. Tạo bot Telegram**
@@ -170,7 +181,7 @@ Nếu dùng Vercel CLI: `npx vercel login` → `npx vercel link` → thêm env b
 ## Ghi chú bảo mật
 
 - App dùng anon key ở trình duyệt nhưng **bắt buộc đăng nhập** (Supabase Auth). Middleware chặn mọi trang khi chưa có phiên.
-- Sau khi chạy `supabase/auth.sql`, bảng `transactions` và `gold_transactions` chỉ cho role `authenticated` đọc/ghi. Bảng `funds`, `nav_history`, `gold_prices` vẫn mở cho anon để API cache giá thị trường hoạt động — đây là dữ liệu công khai, không chứa thông tin cá nhân.
+- Sau khi chạy `supabase/auth.sql`, bảng `transactions`, `gold_transactions` và `savings_deposits` chỉ cho role `authenticated` đọc/ghi. Bảng `funds`, `nav_history`, `gold_prices` vẫn mở cho anon để API cache giá thị trường hoạt động — đây là dữ liệu công khai, không chứa thông tin cá nhân.
 - Nên tắt **Allow new users to sign up** trong Supabase để chỉ tài khoản bạn tạo thủ công mới đăng nhập được. Nếu vẫn muốn mở sign-up, dùng phần tuỳ chọn trong `supabase/auth.sql` để giới hạn theo email.
 - Endpoint `/api/daily-report` được bảo vệ bằng `CRON_SECRET`; GitHub Actions chỉ giữ secret này, không giữ service role key.
 - `SUPABASE_SERVICE_ROLE_KEY` và `TELEGRAM_BOT_TOKEN` chỉ đặt trong env server của Vercel (và `.env.local` khi test), tuyệt đối không đặt `NEXT_PUBLIC_`.
